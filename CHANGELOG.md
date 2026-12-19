@@ -5,6 +5,29 @@ All notable changes to Deutsch Worttrainer are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Goethe-Zertifikat A2 word list: 787 new entries appended to
+  `data/vocabulary.csv` (IDs `A2-0001`..`A2-0787`, level `A2`, 30 words per
+  `Lektion`, tags `goethe-a2`, nouns also tagged `noun`). Words already present
+  in the A1 list are skipped. German examples come from the official PDF
+  (`data/goethe-zertifikat_a2_wortliste.pdf`); Chinese meanings and example
+  translations were added manually, please report mistakes.
+- A1 rows and IDs are unchanged, so existing A1 learning progress is kept.
+
+### Known issues
+- Some entries are missing because the PDF layout splits headwords across lines
+  (for example separable-prefix entries such as `weg-`, `weiter-`, `mit-` and a
+  few split compounds). About 17 entries have no example sentence.
+
+### Changed
+- Replaced the vocabulary with the official Goethe-Zertifikat A1 "Start
+  Deutsch 1" word list (714 entries, IDs `A1-0001`..`A1-0714`). Chinese
+  translations were added manually; please report mistakes. The previous list
+  is kept as `data/vocabulary_old.csv`.
+- Existing learning progress no longer matches the new IDs and starts fresh.
+
 ## [0.0.9] - 2026-10-04
 
 ### Fixed

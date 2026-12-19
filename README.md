@@ -1,7 +1,7 @@
 # Deutsch Worttrainer (Rust / cross-platform)
 
-A local, offline A1.1/A1.2 German vocabulary learning and dictation app. Runs
-on Windows, macOS and Linux.
+A local, offline German vocabulary learning and dictation app (Goethe A1 and
+A2 word lists). Runs on Windows, macOS and Linux.
 
 ## Included
 - Daily review queue with configurable daily limit
@@ -64,4 +64,8 @@ A2-0001,A2.1,Lektion 1,die Messung,测量,"Die Messung ist abgeschlossen.",测�
 ```
 
 ## Data note
-The included 1,000-word list is an independently organized CEFR-oriented A1.1/A1.2 starter dataset, not an official Hueber vocabulary index. Example sentences are short learning prompts and can be edited directly in the CSV.
+The included vocabulary follows the official Goethe-Zertifikat word lists:
+714 A1 entries (`A1-xxxx`, Start Deutsch 1) and 787 A2 entries (`A2-xxxx`,
+Goethe-Zertifikat A2). German example sentences come from the official lists;
+Chinese meanings and example translations were added manually and can be
+edited directly in the CSV. Use the level filter (`A1` / `A2`) to switch lists.
