@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   translations were added manually, please report mistakes.
 - A1 rows and IDs are unchanged, so existing A1 learning progress is kept.
 
+### Fixed
+- PWA did not show updated vocabulary after deployment: the service worker
+  served `vocabulary.csv` cache-first under an unchanged cache name. The cache
+  version is bumped to `wortmeister-v3` and `vocabulary.csv` is now fetched
+  network-first (cached copy used only when offline).
+
 ### Known issues
 - Some entries are missing because the PDF layout splits headwords across lines
   (for example separable-prefix entries such as `weg-`, `weiter-`, `mit-` and a

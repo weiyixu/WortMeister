@@ -5,7 +5,7 @@
 // installed app on iPhone. Bump CACHE_VERSION whenever you deploy new assets
 // so clients pick up the update.
 
-const CACHE_VERSION = "wortmeister-v2";
+const CACHE_VERSION = "wortmeister-v3";
 
 
 // Paths are relative so the app also works when hosted under a sub-path like
@@ -46,8 +46,23 @@ self.addEventListener("activate", (event) => {
 });
 
 // Cache-first: serve from cache, fall back to network, and cache new GETs.
+// Exception: vocabulary.csv is network-first so word list updates show up
+// without bumping CACHE_VERSION; the cached copy is used when offline.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.pathname.endsWith("/vocabulary.csv")) {
+    event.respondWith(
+      fetch(event.request, { cache: "no-cache" })
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_VERSION).then((c) => c.put(event.request, copy));
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
