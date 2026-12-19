@@ -185,6 +185,7 @@ function renderCard() {
   if (!word) return renderDone();
 
   $("counter").textContent = `${state.pos + 1} / ${state.queue.length}`;
+  $("speak").classList.remove("hidden");
 
   const isDictation = state.mode === "dictation";
   // Before the answer is revealed in dictation, hide the German word.
@@ -288,7 +289,15 @@ function renderDone() {
   $("prompt").innerHTML = '<div class="done"><div class="big">✓</div>本轮完成</div>';
   $("answer").classList.add("hidden");
   $("dictationBox").classList.add("hidden");
-  $("controls").innerHTML = "";
+  $("speak").classList.add("hidden");
+  // Replace the grading buttons with a single OK button that returns home.
+  const controls = $("controls");
+  controls.innerHTML = "";
+  controls.classList.add("single");
+  controls.appendChild(makeButton("确定", "primary", () => {
+    showScreen("home");
+    refreshDueBadge();
+  }));
   refreshDueBadge();
 }
 

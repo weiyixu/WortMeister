@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.10] - 2026-12-19
+
 ### Added
 - Goethe-Zertifikat A2 word list: 787 new entries appended to
   `data/vocabulary.csv` (IDs `A2-0001`..`A2-0787`, level `A2`, 30 words per
@@ -14,25 +16,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the A1 list are skipped. German examples come from the official PDF
   (`data/goethe-zertifikat_a2_wortliste.pdf`); Chinese meanings and example
   translations were added manually, please report mistakes.
-- A1 rows and IDs are unchanged, so existing A1 learning progress is kept.
+- Goethe-Zertifikat B1 word list: 2095 new entries appended to
+  `data/vocabulary.csv` (IDs `B1-0001`..`B1-2095`, level `B1`, 30 words per
+  `Lektion`, tags `goethe-b1`, nouns also tagged `noun`). Words already
+  present in the A1/A2 lists are skipped. German examples come from the
+  official PDF (`data/Goethe-Zertifikat_B1_Wortliste.pdf`); Chinese meanings
+  and example translations were added manually, please report mistakes.
+  `B1-0001`..`B1-1812` come from the alphabetical list; `B1-1813`..`B1-2095`
+  were added in a second pass from the word-group part of the PDF
+  (abbreviations, anglicisms, school, politics, animals, time words, ...) and
+  from entries the first pass dropped by mistake (reflexive verbs such as
+  `sich anziehen`, nouns without article such as `Abitur`, word stems such as
+  `eigen`, `einzig`).
+- `data/ext_report.md` and `data/ours_not_ext_report.md`: comparison of the word
+  list with the public `deutsch-karten` list (github.com/hasharmujahid/
+  deutsch-karten). It is frequency-based, not the official Goethe levels.
+- 820 frequency-list words that the official lists do not contain were added
+  after comparing with that list (A1 `A1-0715`..`A1-0751`, A2 `A2-0788`..
+  `A2-0896`, B1 `B1-2096`..`B1-2769`). Only the headword was taken from it; the
+  Chinese meanings were written by hand and there are no example sentences.
+  They carry the tag `freq-list` so they can be told apart from the official
+  rows (filter by tag, or set `enabled` to `false`).
+- 2506 more frequency-list words for levels B2 (`B2-0001`..`B2-1833`), C1
+  (`C1-0001`..`C1-0354`) and C2 (`C2-0001`..`C2-0319`), same rules as above:
+  headword only, Chinese meanings written by hand, no examples, tag
+  `freq-list`. These levels have no official Goethe word list in this project,
+  and the level assignment comes from the frequency list, so it is approximate.
+  Part of the source list is licensed CC BY-NC 4.0 (only headwords were used).
+- A1 and A2 rows and IDs are unchanged, so existing learning progress is kept.
+- New app icon (German flag with a white "W"), master file
+  `assets/Designer.png`. `python assets/make_icons.py` (requires Pillow)
+  generates `assets/icon.ico`, `assets/icon_rgba.bin` and the PWA icons in
+  `web/public/icons/`.
+- Desktop app icon: the window/taskbar icon is set from
+  `assets/icon_rgba.bin`, and `build.rs` (via `winres`) embeds
+  `assets/icon.ico` into the Windows exe.
 
 ### Fixed
 - PWA did not show updated vocabulary after deployment: the service worker
   served `vocabulary.csv` cache-first under an unchanged cache name. The cache
   version is bumped to `wortmeister-v3` and `vocabulary.csv` is now fetched
   network-first (cached copy used only when offline).
-
-### Known issues
-- Some entries are missing because the PDF layout splits headwords across lines
-  (for example separable-prefix entries such as `weg-`, `weiter-`, `mit-` and a
-  few split compounds). About 17 entries have no example sentence.
+- PWA: the "朗读" (speak) button is no longer shown on the "本轮完成" screen,
+  where there is no word to read. It is replaced by a "确定" button that
+  returns to the home screen. Cache version bumped to `wortmeister-v5` so the
+  updated `main.js` and icons are picked up.
 
 ### Changed
+- Cleaned the German headwords of 262 existing entries: plural markers such as
+  `, -e`, `, -ü, e`, `, Daten` and cut-off region tags such as `(D` are removed
+  (`der Zug, -ü, e` -> `der Zug`). IDs and all other columns are unchanged, so
+  learning progress is kept.
 - Replaced the vocabulary with the official Goethe-Zertifikat A1 "Start
   Deutsch 1" word list (714 entries, IDs `A1-0001`..`A1-0714`). Chinese
   translations were added manually; please report mistakes. The previous list
   is kept as `data/vocabulary_old.csv`.
 - Existing learning progress no longer matches the new IDs and starts fresh.
+
+### Known issues
+- About 17 A2 entries and 404 B1 entries have no example sentence, because the
+  example in the PDF was cut off by the page layout or did not belong to the
+  headword. Chinese meanings and translations were written by hand and may
+  contain mistakes.
 
 ## [0.0.9] - 2026-10-04
 
