@@ -58,6 +58,15 @@ cp "data/vocabulary.csv" "$APP_BUNDLE/Contents/Resources/vocabulary.csv"
 # Also drop the CSV next to the raw binary for the plain-binary workflow.
 cp "data/vocabulary.csv" "$DIST_DIR/vocabulary.csv"
 
+# Take the version from Cargo.toml so it never drifts from the crate version.
+# Uses only POSIX sed so it works with the BSD sed shipped with macOS.
+APP_VERSION="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
+if [[ -z "$APP_VERSION" ]]; then
+  echo "Could not read the version from Cargo.toml."
+  exit 1
+fi
+echo "App version: $APP_VERSION"
+
 cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
