@@ -1,6 +1,7 @@
 // Application state and core (non-UI) logic: loading, saving, filtering,
 // building the daily review queue and grading cards.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -22,6 +23,16 @@ pub enum Mode {
     Learn,
     Dictation,
     Browse,
+}
+
+/// What one grade changed, so it can be taken back when the user goes back to
+/// that card and picks another familiarity level.
+pub struct GradeUndo {
+    id: String,
+    /// The card's state before the grade; None when it was a new word.
+    prev: Option<CardProgress>,
+    /// Date the counters were incremented on.
+    date: String,
 }
 
 /// Central application state, also implements eframe::App in the ui module.
@@ -50,6 +61,10 @@ pub struct App {
     pub speak_on_dictation: bool,
     /// Queue position last auto-spoken, to avoid replaying every UI frame.
     pub spoken_pos: Option<usize>,
+    /// Grades made in the current round, by queue position, for "上一个".
+    pub undo: HashMap<usize, GradeUndo>,
+    /// Whether the "clear progress" confirmation window is open.
+    pub confirm_reset: bool,
 }
 
 impl App {
@@ -111,6 +126,8 @@ impl App {
             tts,
             speak_on_dictation: settings.speak_on_dictation,
             spoken_pos: None,
+            undo: HashMap::new(),
+            confirm_reset: false,
         }
     }
 
@@ -163,26 +180,50 @@ impl App {
             && (self.lesson == "全部" || w.lesson == self.lesson)
     }
 
-    /// Build the review queue for the given mode: all filtered, due cards,
-    /// shuffled and truncated to the daily limit.
+    /// Number of new words still to learn today: the daily limit minus the
+    /// words first learned today. Stays 0 once today's quota is done, so extra
+    /// study afterwards does not change it.
+    pub fn new_quota_left(&self) -> usize {
+        let learned = self
+            .progress
+            .new_counts
+            .get(&today().to_string())
+            .copied()
+            .unwrap_or(0) as usize;
+        self.daily_limit.saturating_sub(learned)
+    }
+
+    /// Build the review queue for the given mode: every due review card plus
+    /// the new words still left in today's quota. When the quota is already
+    /// used up, a fresh batch of `daily_limit` new words is offered as extra
+    /// study (the quota display is not changed by it).
     pub fn make_queue(&mut self, mode: Mode) {
         let t = today();
-        let mut due: Vec<usize> = (0..self.words.len())
-            .filter(|&i| {
-                self.filtered(i)
-                    && self
-                        .progress
-                        .cards
-                        .get(&self.words[i].id)
-                        .map(|p| p.due <= t)
-                        .unwrap_or(true)
-            })
-            .collect();
+        let mut reviews: Vec<usize> = Vec::new();
+        let mut fresh: Vec<usize> = Vec::new();
+        for i in 0..self.words.len() {
+            if !self.filtered(i) {
+                continue;
+            }
+            match self.progress.cards.get(&self.words[i].id) {
+                None => fresh.push(i),
+                Some(p) if p.due <= t => reviews.push(i),
+                Some(_) => {}
+            }
+        }
 
-        due.shuffle(&mut rand::thread_rng());
-        due.truncate(self.daily_limit);
+        let left = self.new_quota_left();
+        let n_new = if left > 0 { left } else { self.daily_limit };
+        let mut rng = rand::thread_rng();
+        fresh.shuffle(&mut rng);
+        fresh.truncate(n_new);
+
+        let mut due = reviews;
+        due.extend(fresh);
+        due.shuffle(&mut rng);
 
         self.queue = due;
+        self.undo.clear();
         self.pos = 0;
         self.spoken_pos = None;
         self.mode = mode;
@@ -203,24 +244,77 @@ impl App {
         }
 
         let id = self.words[self.queue[self.pos]].id.clone();
+        let date = today().to_string();
+        let prev = self.progress.cards.get(&id).cloned();
+        // A card without a record is being learned for the first time today.
+        if prev.is_none() {
+            *self.progress.new_counts.entry(date.clone()).or_insert(0) += 1;
+        }
         let p = self
             .progress
             .cards
-            .entry(id)
+            .entry(id.clone())
             .or_insert_with(CardProgress::new);
         apply_grade(p, g);
 
-        *self
-            .progress
-            .daily_counts
-            .entry(today().to_string())
-            .or_insert(0) += 1;
+        *self.progress.daily_counts.entry(date.clone()).or_insert(0) += 1;
+        self.undo.insert(self.pos, GradeUndo { id, prev, date });
 
         self.save();
         self.pos += 1;
+        self.reset_card_state();
+    }
+
+    /// Clear the per-card UI state when the current card changes.
+    fn reset_card_state(&mut self) {
         self.revealed = false;
         self.input.clear();
         self.feedback = None;
+        self.spoken_pos = None;
+    }
+
+    /// Go back to the previous card. If it was graded in this round, that
+    /// grade is taken back so a different familiarity level can be chosen.
+    pub fn go_prev(&mut self) {
+        if self.pos == 0 {
+            return;
+        }
+        self.pos -= 1;
+        if let Some(u) = self.undo.remove(&self.pos) {
+            match u.prev {
+                Some(p) => {
+                    self.progress.cards.insert(u.id.clone(), p);
+                }
+                None => {
+                    self.progress.cards.remove(&u.id);
+                    if let Some(n) = self.progress.new_counts.get_mut(&u.date) {
+                        *n = n.saturating_sub(1);
+                    }
+                }
+            }
+            if let Some(n) = self.progress.daily_counts.get_mut(&u.date) {
+                *n = n.saturating_sub(1);
+            }
+            self.save();
+        }
+        self.reset_card_state();
+    }
+
+    /// Skip to the next card without grading the current one.
+    pub fn go_next(&mut self) {
+        if self.pos < self.queue.len() {
+            self.pos += 1;
+            self.reset_card_state();
+        }
+    }
+
+    /// Delete all learning progress (cards, daily counts) and save.
+    pub fn reset_progress(&mut self) {
+        self.progress = ProgressFile::default();
+        self.undo.clear();
+        self.queue.clear();
+        self.pos = 0;
+        self.save();
     }
 
     /// Distinct levels present in the vocabulary, prefixed with "全部".

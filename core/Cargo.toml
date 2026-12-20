@@ -1,6 +1,6 @@
 [package]
 name = "wortmeister_core"
-version = "0.0.10"
+version = "0.0.11"
 edition = "2021"
 authors = ["Deutsch Coach Pro"]
 description = "Shared, UI-agnostic core logic for WortMeister (used by desktop and iOS)"

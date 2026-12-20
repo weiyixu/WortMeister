@@ -20,7 +20,7 @@ on:
 jobs:
   simulator-build:
     name: Build core + app (Simulator, unsigned)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -85,7 +85,7 @@ jobs:
   #
   # device-ipa:
   #   name: Archive signed .ipa
-  #   runs-on: macos-14
+  #   runs-on: macos-15
   #   needs: simulator-build
   #   steps:
   #     - uses: actions/checkout@v4

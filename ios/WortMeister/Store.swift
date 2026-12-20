@@ -27,6 +27,10 @@ final class Store: ObservableObject {
     @Published var revealed = false
     @Published var notice: String = ""
 
+    /// Grades made in the current round, by queue position, so "previous" can
+    /// take a grade back and let the user pick another familiarity level.
+    private var snapshots: [Int: GradeSnapshot] = [:]
+
     private let speech = AVSpeechSynthesizer()
 
     private var progressURL: URL {
@@ -88,6 +92,7 @@ final class Store: ObservableObject {
                 words: words, progress: progress,
                 level: level, dailyLimit: dailyLimit)
             pos = 0
+            snapshots = [:]
             revealed = false
             notice = queue.isEmpty
                 ? "No cards due today. Widen the filter or come back tomorrow."
@@ -101,14 +106,51 @@ final class Store: ObservableObject {
     func grade(_ g: Grade) {
         guard let word = currentWord else { return }
         do {
-            progress = try WortMeisterCore.grade(
+            let r = try WortMeisterCore.gradeWithSnapshot(
                 progress: progress, wordID: word.id, grade: g)
+            progress = r.progress
+            snapshots[pos] = r.snapshot
             saveProgress()
         } catch {
             notice = error.localizedDescription
         }
         pos += 1
         revealed = false
+    }
+
+    /// Go back one card. If it was graded in this round, that grade is taken
+    /// back so a different familiarity level can be chosen.
+    func goPrev() {
+        guard pos > 0 else { return }
+        pos -= 1
+        if let snap = snapshots.removeValue(forKey: pos) {
+            do {
+                progress = try WortMeisterCore.undoGrade(
+                    progress: progress, snapshot: snap)
+                saveProgress()
+            } catch {
+                notice = error.localizedDescription
+            }
+        }
+        revealed = false
+    }
+
+    /// Skip to the next card without grading the current one.
+    func goNext() {
+        guard pos < queue.count else { return }
+        pos += 1
+        revealed = false
+    }
+
+    /// Delete all learning progress and end the current round.
+    func resetProgress() {
+        progress = .empty
+        snapshots = [:]
+        queue = []
+        pos = 0
+        revealed = false
+        saveProgress()
+        notice = "Progress cleared."
     }
 
     /// Lenient dictation check against the current card's German word.

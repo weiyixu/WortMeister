@@ -39,6 +39,16 @@ char *wm_make_queue(const char *args_json);
  * Output: {"ok":true,"data":ProgressFile}  (updated; persist on the host) */
 char *wm_grade_card(const char *args_json);
 
+/* Apply a grade and also return a snapshot for taking it back later.
+ * Input JSON: same as wm_grade_card.
+ * Output: {"ok":true,"data":{"progress":ProgressFile,"snapshot":Snapshot}} */
+char *wm_grade_card_snap(const char *args_json);
+
+/* Take back a grade made with wm_grade_card_snap.
+ * Input JSON: {"progress":ProgressFile,"snapshot":Snapshot}
+ * Output: {"ok":true,"data":ProgressFile}  (restored; persist on the host) */
+char *wm_undo_grade(const char *args_json);
+
 /* Lenient dictation check.
  * Input JSON: {"expected":"Fuesse","actual":"...."}
  * Output: {"ok":true,"data":true|false} */

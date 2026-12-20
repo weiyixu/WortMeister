@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh">
 <head>
   <meta charset="UTF-8" />
@@ -50,26 +50,26 @@
         <span class="counter">学习统计</span>
       </div>
 
+      <p id="stScope" class="badge"></p>
+
       <div class="stats-grid">
-        <div class="stat"><b id="stReviewsToday">0</b><span>今日复习</span></div>
-        <div class="stat"><b id="stStreak">0</b><span>连续天数</span></div>
-        <div class="stat"><b id="stDue">0</b><span>今日到期</span></div>
-        <div class="stat"><b id="stLearned">0</b><span>已掌握</span></div>
-        <div class="stat"><b id="stStudied">0</b><span>已学习</span></div>
-        <div class="stat"><b id="stNew">0</b><span>未学习</span></div>
-        <div class="stat"><b id="stAccuracy">0%</b><span>正确率</span></div>
-        <div class="stat"><b id="stTotal">0</b><span>词库总数</span></div>
+        <div class="stat"><b id="stTotal">0</b><span>筛选范围</span></div>
+        <div class="stat"><b id="stNew">0</b><span>未学新词</span></div>
+        <div class="stat"><b id="stDue">0</b><span>今日待复习</span></div>
+        <div class="stat"><b id="stMastered">0</b><span>已掌握</span></div>
+        <div class="stat"><b id="stLearnToday">0</b><span>今日需学习</span></div>
+        <div class="stat"><b id="stReviewsToday">0</b><span>今天已复习</span></div>
       </div>
+      <p class="badge">筛选范围 = 未学新词 + 今日待复习 + 已掌握。今日需学习 = 今天还需新学的词数。</p>
+
+      <p id="stAnswers" class="badge"></p>
 
       <div class="progress-wrap">
         <div class="progress-label">
-          <span>掌握进度</span>
-          <span id="stMasteryPct">0%</span>
+          <span>最近 7 天复习次数</span>
         </div>
-        <div class="progress-bar"><div id="stMasteryFill" class="progress-fill"></div></div>
+        <div id="stChart" class="chart"></div>
       </div>
-
-      <p id="stAnswers" class="badge"></p>
 
       <button id="resetProgress" class="danger">清除所有学习进度</button>
     </section>
@@ -80,6 +80,10 @@
       <div class="topbar">
         <button id="back" class="link">返回</button>
         <span id="counter" class="counter"></span>
+      </div>
+      <div class="navrow">
+        <button id="prev" class="link">← 上一个</button>
+        <button id="next" class="link">下一个 →</button>
       </div>
 
       <div class="card">

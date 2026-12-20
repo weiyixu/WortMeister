@@ -174,6 +174,49 @@ pub unsafe extern "C" fn wm_grade_card(args_ptr: *const c_char) -> *mut c_char {
     })
 }
 
+/// Apply a grade and also return a snapshot so it can be taken back later.
+/// Input JSON: same as `wm_grade_card`. Output: `{ ok, data: { progress,
+/// snapshot } }`; keep `snapshot` and pass it to `wm_undo_grade` when the user
+/// goes back and picks another familiarity level.
+///
+/// # Safety
+/// `args_ptr` must be null or a valid NUL-terminated UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn wm_grade_card_snap(args_ptr: *const c_char) -> *mut c_char {
+    guard(|| {
+        let mut args: GradeArgs = match serde_json::from_str(cstr(args_ptr)) {
+            Ok(a) => a,
+            Err(e) => return err_json(format!("bad args: {e}")),
+        };
+        let snapshot = session::grade_card_snap(&mut args.progress, &args.word_id, args.grade);
+        ok_json(serde_json::json!({ "progress": args.progress, "snapshot": snapshot }))
+    })
+}
+
+/// Arguments for taking back a grade, decoded from JSON.
+#[derive(Deserialize)]
+struct UndoArgs {
+    progress: ProgressFile,
+    snapshot: session::GradeSnapshot,
+}
+
+/// Take back a grade. Input JSON: `{ progress, snapshot }`. Output: `{ ok,
+/// data: ProgressFile }` with the restored progress for the host to persist.
+///
+/// # Safety
+/// `args_ptr` must be null or a valid NUL-terminated UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn wm_undo_grade(args_ptr: *const c_char) -> *mut c_char {
+    guard(|| {
+        let mut args: UndoArgs = match serde_json::from_str(cstr(args_ptr)) {
+            Ok(a) => a,
+            Err(e) => return err_json(format!("bad args: {e}")),
+        };
+        session::undo_grade(&mut args.progress, &args.snapshot);
+        ok_json(args.progress)
+    })
+}
+
 /// Check a dictation answer leniently. Input JSON: `{ expected, actual }`.
 /// Output: `{ ok, data: bool }` true when the normalized forms are equal.
 ///

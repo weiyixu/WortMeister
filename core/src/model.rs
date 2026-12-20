@@ -59,4 +59,8 @@ impl CardProgress {
 pub struct ProgressFile {
     pub cards: HashMap<String, CardProgress>,
     pub daily_counts: HashMap<String, u32>,
+    /// Words learned for the first time per day (date -> count); used to work
+    /// out how many new words are left in today's quota.
+    #[serde(default)]
+    pub new_counts: HashMap<String, u32>,
 }

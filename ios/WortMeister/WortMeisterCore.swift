@@ -36,8 +36,36 @@ struct CardProgress: Codable {
 struct ProgressFile: Codable {
     var cards: [String: CardProgress]
     var daily_counts: [String: UInt32]
+    /// Words learned for the first time per day (date -> count). Must be kept
+    /// when the file is saved, or the "new words left today" count is lost.
+    var new_counts: [String: UInt32] = [:]
 
-    static let empty = ProgressFile(cards: [:], daily_counts: [:])
+    static let empty = ProgressFile(cards: [:], daily_counts: [:], new_counts: [:])
+
+    init(cards: [String: CardProgress],
+         daily_counts: [String: UInt32],
+         new_counts: [String: UInt32] = [:]) {
+        self.cards = cards
+        self.daily_counts = daily_counts
+        self.new_counts = new_counts
+    }
+
+    // Older progress.json files have no new_counts; decode them as empty.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cards = try c.decode([String: CardProgress].self, forKey: .cards)
+        daily_counts = try c.decode([String: UInt32].self, forKey: .daily_counts)
+        new_counts = try c.decodeIfPresent(
+            [String: UInt32].self, forKey: .new_counts) ?? [:]
+    }
+}
+
+/// What a grade changed, returned by the core so it can be taken back.
+/// Only decoded and re-encoded on the Swift side.
+struct GradeSnapshot: Codable {
+    var word_id: String
+    var prev: CardProgress?
+    var date: String
 }
 
 enum Grade: String, Codable {
@@ -150,6 +178,38 @@ enum WortMeisterCore {
         let args = Args(progress: progress, word_id: wordID, grade: grade)
         let json = String(data: try JSONEncoder().encode(args), encoding: .utf8)!
         return try call(wm_grade_card, json, as: ProgressFile.self)
+    }
+
+    /// Apply a grade and also return a snapshot for `undoGrade`.
+    static func gradeWithSnapshot(
+        progress: ProgressFile, wordID: String, grade: Grade
+    ) throws -> (progress: ProgressFile, snapshot: GradeSnapshot) {
+        struct Args: Encodable {
+            let progress: ProgressFile
+            let word_id: String
+            let grade: Grade
+        }
+        struct Result: Decodable {
+            let progress: ProgressFile
+            let snapshot: GradeSnapshot
+        }
+        let args = Args(progress: progress, word_id: wordID, grade: grade)
+        let json = String(data: try JSONEncoder().encode(args), encoding: .utf8)!
+        let r = try call(wm_grade_card_snap, json, as: Result.self)
+        return (r.progress, r.snapshot)
+    }
+
+    /// Take back a grade made with `gradeWithSnapshot`.
+    static func undoGrade(
+        progress: ProgressFile, snapshot: GradeSnapshot
+    ) throws -> ProgressFile {
+        struct Args: Encodable {
+            let progress: ProgressFile
+            let snapshot: GradeSnapshot
+        }
+        let args = Args(progress: progress, snapshot: snapshot)
+        let json = String(data: try JSONEncoder().encode(args), encoding: .utf8)!
+        return try call(wm_undo_grade, json, as: ProgressFile.self)
     }
 
     /// Lenient dictation check (umlaut/case/punctuation tolerant).

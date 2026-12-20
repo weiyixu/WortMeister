@@ -9,6 +9,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject var store: Store
     @State private var mode: ReviewView.Mode = .learn
+    @State private var confirmReset = false
 
     var body: some View {
         NavigationStack {
@@ -46,8 +47,24 @@ struct RootView: View {
                     Text("\(store.words.count) words loaded")
                         .foregroundStyle(.secondary)
                 }
+
+                Section {
+                    Button("Clear learning progress", role: .destructive) {
+                        confirmReset = true
+                    }
+                }
             }
             .navigationTitle("WortMeister")
+            .confirmationDialog(
+                "Clear all learning progress? This cannot be undone.",
+                isPresented: $confirmReset,
+                titleVisibility: .visible
+            ) {
+                Button("Clear progress", role: .destructive) {
+                    store.resetProgress()
+                }
+                Button("Cancel", role: .cancel) {}
+            }
         }
     }
 

@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.11] - 2026-12-20
+
+### Added
+- Review screen: "上一个" / "下一个" buttons on desktop, web and iOS. Going
+  back to a card you already graded takes that grade back (the card, the
+  review count and the new-word count are restored), so you can pick another
+  familiarity level; "下一个" skips a card without grading it.
+- "清除背诵记录" (clear learning progress) button on the desktop home screen
+  and in the iOS app, same as the web version (asks for confirmation).
+- Web statistics screen now shows the same figures as the desktop home
+  dashboard (筛选范围 / 未学新词 / 今日待复习 / 已掌握 / 今日需学习, accuracy
+  and the 7-day review chart) and follows the level and daily-limit settings.
+- Core / FFI: `wm_grade_card_snap` and `wm_undo_grade` (iOS), and
+  `undo_grade_json` (web), used by "上一个".
+- Review screen: Space now also reveals the meaning and examples (in
+  addition to Enter) on desktop, web and iOS. The web and iOS versions also
+  support the 1-4 keys for grading.
+
+### Changed
+- "每日数量" is now the number of NEW words per day. A session contains every
+  due review card plus the new words still left in today's quota. If today's
+  quota is already used up, starting again offers a fresh batch of
+  `daily_limit` new words as extra study.
+- Home dashboard / statistics: new "今日需学习" figure after "已掌握" =
+  new words still to learn today (daily limit minus words first learned
+  today). It follows the daily limit and today's progress, and stays at 0 once
+  the quota is done (extra study does not change it). "今日待复习" now counts
+  only studied cards that are due. Web: home badge shows
+  "今日需学习 N 词 · 待复习 M 词" and follows the daily-limit slider.
+- `progress.json` gets a `new_counts` map (date -> words first learned that
+  day); old files without it load fine.
+- `build_macos.sh` now takes the app version from `Cargo.toml`.
+
 ## [0.0.10] - 2026-12-19
 
 ### Added

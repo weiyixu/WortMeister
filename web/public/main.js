@@ -10,6 +10,7 @@ import init, {
   levels_json,
   make_queue_json,
   grade_card_json,
+  undo_grade_json,
   check_answer,
   due_summary_json,
   stats_json,
@@ -28,6 +29,9 @@ const state = {
   pos: 0,
   mode: "learn",      // "learn" | "dictation"
   revealed: false,
+  // Grades made in this round, by queue position, so "previous" can take a
+  // grade back and let the user pick another familiarity level.
+  snapshots: new Map(),
   // Dictation result for the current card, preserved across re-renders so the
   // "correct/wrong" feedback and the typed text stay visible after checking.
   dictation: { checked: false, correct: false, typed: "" },
@@ -55,6 +59,14 @@ function saveSettings(s) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
 }
 
+// Current level filter and daily limit from the home screen controls.
+function currentLevel() {
+  return $("level").value;
+}
+function currentLimit() {
+  return parseInt($("limit").value, 10);
+}
+
 // --- speech (German) -------------------------------------------------------
 
 let germanVoice = null;
@@ -77,9 +89,16 @@ function speak(text) {
 function refreshDueBadge() {
   try {
     const summary = JSON.parse(
-      due_summary_json(state.wordsJson, loadProgress(), $("level").value, "all")
+      due_summary_json(
+        state.wordsJson,
+        loadProgress(),
+        currentLevel(),
+        "all",
+        currentLimit()
+      )
     );
-    $("dueBadge").textContent = `今天到期 ${summary.due} / 共 ${summary.total} 词`;
+    $("dueBadge").textContent =
+      `今日需学习 ${summary.learn} 词 · 待复习 ${summary.review} 词`;
   } catch (e) {
     $("dueBadge").textContent = "";
   }
@@ -109,33 +128,64 @@ function showScreen(which) {
 
 // --- UI: statistics --------------------------------------------------------
 
-// Compute stats via the Rust core and paint the stats screen.
+// Compute stats via the Rust core and paint the stats screen. The figures are
+// the same as the desktop home dashboard and follow the level / daily limit
+// chosen on the home screen.
 function openStats() {
   let s;
   try {
-    s = JSON.parse(stats_json(state.wordsJson, loadProgress()));
+    s = JSON.parse(
+      stats_json(
+        state.wordsJson,
+        loadProgress(),
+        currentLevel(),
+        "all",
+        currentLimit()
+      )
+    );
   } catch (e) {
     $("notice").textContent = "统计计算失败：" + e;
     return;
   }
 
-  $("stReviewsToday").textContent = s.reviews_today;
-  $("stStreak").textContent = s.streak;
-  $("stDue").textContent = s.due_today;
-  $("stLearned").textContent = s.learned;
-  $("stStudied").textContent = s.studied;
-  $("stNew").textContent = s.new;
-  $("stAccuracy").textContent = s.accuracy + "%";
-  $("stTotal").textContent = s.total_words;
+  const lvl = currentLevel();
+  $("stScope").textContent =
+    `统计范围：${lvl === "all" ? "全部级别" : lvl} · 每日数量 ${currentLimit()}`;
 
-  const mastery = s.total_words > 0
-    ? Math.round((s.learned / s.total_words) * 100)
-    : 0;
-  $("stMasteryPct").textContent = mastery + "%";
-  $("stMasteryFill").style.width = mastery + "%";
+  $("stTotal").textContent = s.total;
+  $("stNew").textContent = s.new;
+  $("stDue").textContent = s.due;
+  $("stMastered").textContent = s.mastered;
+  $("stLearnToday").textContent = s.learn_today;
+  $("stReviewsToday").textContent = s.reviews_today;
 
   $("stAnswers").textContent =
-    `累计答对 ${s.total_correct} 次，答错 ${s.total_wrong} 次`;
+    `累计答对 ${s.total_correct} · 答错 ${s.total_wrong} · 正确率 ${s.accuracy}%`;
+
+  // 7-day review chart (oldest first, today last).
+  const chart = $("stChart");
+  chart.innerHTML = "";
+  const max = Math.max(1, ...s.last7.map((d) => d.count));
+  for (const d of s.last7) {
+    const row = document.createElement("div");
+    row.className = "chart-row";
+    const day = document.createElement("span");
+    day.className = "day";
+    day.textContent = d.date;
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("div");
+    fill.className = "fill";
+    fill.style.width = Math.round((d.count / max) * 100) + "%";
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = d.count;
+    bar.appendChild(fill);
+    bar.appendChild(num);
+    row.appendChild(day);
+    row.appendChild(bar);
+    chart.appendChild(row);
+  }
 
   showScreen("stats");
 }
@@ -148,17 +198,18 @@ function currentWord() {
 
 function startSession(mode) {
   state.mode = mode;
-  const limit = parseInt($("limit").value, 10);
+  const limit = currentLimit();
   const queueJson = make_queue_json(
     state.wordsJson,
     loadProgress(),
-    $("level").value,
+    currentLevel(),
     "all",
     limit
   );
   state.queue = JSON.parse(queueJson);
   state.pos = 0;
-  saveSettings({ level: $("level").value, limit });
+  state.snapshots = new Map();
+  saveSettings({ level: currentLevel(), limit });
 
   if (state.queue.length === 0) {
     $("notice").textContent = "今天没有到期词条。可扩大级别范围，或明天再来。";
@@ -170,18 +221,40 @@ function startSession(mode) {
 }
 
 /// Move to the current card position, resetting per-card state (reveal flag and
-/// dictation result). Call this when advancing to a new card.
+/// dictation result). Call this when moving to another card.
 function gotoCard() {
   state.revealed = false;
   state.dictation = { checked: false, correct: false, typed: "" };
   renderCard();
 }
 
+// Go back one card. If that card was graded in this round the grade is taken
+// back, so a different familiarity level can be chosen.
+function goPrev() {
+  if (state.pos === 0) return;
+  state.pos -= 1;
+  const snap = state.snapshots.get(state.pos);
+  if (snap) {
+    saveProgress(undo_grade_json(loadProgress(), JSON.stringify(snap)));
+    state.snapshots.delete(state.pos);
+  }
+  gotoCard();
+}
+
+// Skip to the next card without grading the current one.
+function goNext() {
+  if (state.pos >= state.queue.length) return;
+  state.pos += 1;
+  gotoCard();
+}
+
 // Paint the current card from state. This is idempotent and must NOT clear the
 // user's typed text or dictation result - those live in state.dictation and are
-// only reset by gotoCard() when moving to the next card.
+// only reset by gotoCard() when moving to another card.
 function renderCard() {
   const word = currentWord();
+  $("prev").disabled = state.pos === 0;
+  $("next").disabled = !word;
   if (!word) return renderDone();
 
   $("counter").textContent = `${state.pos + 1} / ${state.queue.length}`;
@@ -277,8 +350,9 @@ function checkDictation() {
 function grade(g) {
   const word = currentWord();
   if (!word) return;
-  const updated = grade_card_json(loadProgress(), word.id, g);
-  saveProgress(updated);
+  const res = JSON.parse(grade_card_json(loadProgress(), word.id, g));
+  saveProgress(JSON.stringify(res.progress));
+  state.snapshots.set(state.pos, res.snapshot);
   state.pos += 1;
   gotoCard();
 }
@@ -339,6 +413,7 @@ async function main() {
   // Home events.
   $("limit").addEventListener("input", (e) => {
     $("limitValue").textContent = e.target.value;
+    refreshDueBadge();
   });
   $("level").addEventListener("change", refreshDueBadge);
   $("startLearn").addEventListener("click", () => startSession("learn"));
@@ -364,6 +439,8 @@ async function main() {
     showScreen("home");
     refreshDueBadge();
   });
+  $("prev").addEventListener("click", goPrev);
+  $("next").addEventListener("click", goNext);
   $("speak").addEventListener("click", () => {
     const w = currentWord();
     if (w) speak(w.german);
@@ -372,6 +449,28 @@ async function main() {
     if (e.key === "Enter") {
       const btn = $("controls").querySelector("button");
       if (btn) btn.click();
+    }
+  });
+
+  // Global shortcuts on the review screen: Enter/Space reveals the answer in
+  // learn mode, 1-4 grade the card once the answer is shown.
+  document.addEventListener("keydown", (e) => {
+    if ($("review").classList.contains("hidden")) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const tag = e.target && e.target.tagName;
+    const inInput = tag === "INPUT" || tag === "TEXTAREA";
+    const buttons = $("controls").querySelectorAll("button");
+    if ((e.key === "Enter" || e.key === " ") && !inInput && tag !== "BUTTON") {
+      if (state.mode !== "dictation" && !state.revealed && buttons[0]) {
+        e.preventDefault();
+        buttons[0].click();
+      }
+      return;
+    }
+    if (/^[1-4]$/.test(e.key) && state.revealed && buttons.length === 4) {
+      if (inInput && state.mode === "dictation" && !state.dictation.checked) return;
+      e.preventDefault();
+      buttons[Number(e.key) - 1].click();
     }
   });
 

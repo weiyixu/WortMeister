@@ -1,11 +1,11 @@
-// sw.js - service worker for offline use.
+﻿// sw.js - service worker for offline use.
 //
 // Caches the app shell (HTML/CSS/JS/WASM/CSV/icons) so WortMeister works with
 // no network after the first load - which is what makes it feel like a real
 // installed app on iPhone. Bump CACHE_VERSION whenever you deploy new assets
 // so clients pick up the update.
 
-const CACHE_VERSION = "wortmeister-v5";
+const CACHE_VERSION = "wortmeister-v6";
 
 
 // Paths are relative so the app also works when hosted under a sub-path like

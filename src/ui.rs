@@ -137,7 +137,11 @@ impl App {
             .copied()
             .unwrap_or(0);
 
-        ui.columns(4, |c| {
+        // Today's new-word quota left; follows the daily limit and today's
+        // progress, and stays at 0 once the quota is done.
+        let learn_left = self.new_quota_left().min(new_n);
+
+        ui.columns(5, |c| {
             c[0].heading(format!("{total_n}"));
             c[0].label("筛选范围");
             c[1].heading(format!("{new_n}"));
@@ -146,8 +150,10 @@ impl App {
             c[2].label("今日待复习");
             c[3].heading(format!("{mastered_n}"));
             c[3].label("已掌握");
+            c[4].heading(format!("{learn_left}"));
+            c[4].label("今日需学习");
         });
-        ui.small("三者之和等于筛选范围内的词条数。切换级别 / 课次可改变统计范围。");
+        ui.small("筛选范围 = 未学新词 + 今日待复习 + 已掌握。今日需学习 = 今天还需新学的词数。");
 
         ui.add_space(15.0);
         ui.label(format!("今天已复习 {today_n} 次"));
@@ -163,6 +169,9 @@ impl App {
             }
             if ui.button("开始今日默写").clicked() {
                 self.make_queue(Mode::Dictation);
+            }
+            if ui.button("清除背诵记录").clicked() {
+                self.confirm_reset = true;
             }
         });
 
@@ -229,9 +238,14 @@ impl App {
         if self.pos >= self.queue.len() {
             ui.heading("本轮完成！");
             ui.label("进度已经保存到 progress.json。");
-            if ui.button("返回首页").clicked() {
-                self.mode = Mode::Home;
-            }
+            ui.horizontal(|ui| {
+                if ui.button("返回首页").clicked() {
+                    self.mode = Mode::Home;
+                }
+                if ui.button("← 上一个").clicked() {
+                    self.go_prev();
+                }
+            });
             return;
         }
 
@@ -248,7 +262,22 @@ impl App {
         ui.add(egui::ProgressBar::new(
             self.pos as f32 / self.queue.len() as f32,
         ));
-        ui.add_space(20.0);
+        // Previous / next: going back takes the earlier grade back so another
+        // familiarity level can be chosen; next skips without grading.
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.pos > 0, egui::Button::new("← 上一个"))
+                .clicked()
+            {
+                self.go_prev();
+                ui.ctx().request_repaint();
+            }
+            if ui.button("下一个 →").clicked() {
+                self.go_next();
+                ui.ctx().request_repaint();
+            }
+        });
+        ui.add_space(12.0);
 
         if dictation {
             ui.horizontal(|ui| {
@@ -325,7 +354,9 @@ impl App {
 
             if !self.revealed {
                 // Enter is equivalent to clicking the reveal button.
-                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let enter = ui.input(|i| {
+                    i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)
+                });
                 if ui.button("显示释义与例句").clicked() || enter {
                     self.revealed = true;
                 }
@@ -457,6 +488,32 @@ impl eframe::App for App {
 
         if self.show_about {
             self.about_window(ctx);
+        }
+
+        // Confirmation before wiping all learning progress.
+        if self.confirm_reset {
+            let mut open = true;
+            egui::Window::new("确认清除")
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .show(ctx, |ui| {
+                    ui.label("确定清除所有背诵记录吗？此操作无法撤销。");
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("确定清除").clicked() {
+                            self.reset_progress();
+                            self.confirm_reset = false;
+                        }
+                        if ui.button("取消").clicked() {
+                            self.confirm_reset = false;
+                        }
+                    });
+                });
+            if !open {
+                self.confirm_reset = false;
+            }
         }
     }
 }

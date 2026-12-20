@@ -56,6 +56,10 @@ impl CardProgress {
 pub struct ProgressFile {
     pub cards: HashMap<String, CardProgress>,
     pub daily_counts: HashMap<String, u32>,
+    /// Number of words learned for the first time per day (date -> count).
+    /// Used to work out how many new words are still left in today's quota.
+    #[serde(default)]
+    pub new_counts: HashMap<String, u32>,
 }
 
 /// User-configurable application settings, persisted to settings.ini so they

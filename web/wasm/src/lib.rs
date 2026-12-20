@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 
 use wortmeister_core::model::{ProgressFile, Word};
 
-use wortmeister_core::session;
+use wortmeister_core::session::{self, GradeSnapshot};
 use wortmeister_core::srs::Grade;
 use wortmeister_core::util::{norm, parse_words};
 
@@ -58,7 +58,9 @@ pub fn make_queue_json(
 }
 
 /// Apply a grade to a card. `grade` is "again"|"hard"|"good"|"easy". Returns
-/// the updated ProgressFile as JSON for the caller to persist (localStorage).
+/// JSON `{ progress, snapshot }`: the updated ProgressFile for the caller to
+/// persist (localStorage) and a snapshot to hand to `undo_grade_json` when the
+/// user goes back and changes the grade.
 #[wasm_bindgen]
 pub fn grade_card_json(
     progress_json: &str,
@@ -67,7 +69,18 @@ pub fn grade_card_json(
 ) -> Result<String, JsError> {
     let mut progress = parse_progress(progress_json)?;
     let g = parse_grade(grade)?;
-    session::grade_card(&mut progress, word_id, g);
+    let snapshot = session::grade_card_snap(&mut progress, word_id, g);
+    Ok(json!({ "progress": progress, "snapshot": snapshot }).to_string())
+}
+
+/// Take back a grade using the snapshot returned by `grade_card_json`. Returns
+/// the restored ProgressFile as JSON.
+#[wasm_bindgen]
+pub fn undo_grade_json(progress_json: &str, snapshot_json: &str) -> Result<String, JsError> {
+    let mut progress = parse_progress(progress_json)?;
+    let snap: GradeSnapshot = serde_json::from_str(snapshot_json)
+        .map_err(|e| JsError::new(&format!("bad snapshot: {e}")))?;
+    session::undo_grade(&mut progress, &snap);
     serde_json::to_string(&progress).map_err(|e| JsError::new(&e.to_string()))
 }
 
@@ -77,35 +90,37 @@ pub fn check_answer(expected: &str, actual: &str) -> bool {
     norm(expected) == norm(actual)
 }
 
-/// Count how many of `words` are currently due given saved progress. Handy for
-/// showing a badge on the home screen. Returns JSON `{ "due": n, "total": m }`.
+/// Home-screen badge: how many reviews are due and how many new words are left
+/// to learn today. Returns JSON `{ "review": n, "learn": k, "total": m }`.
 #[wasm_bindgen]
 pub fn due_summary_json(
     words_json: &str,
     progress_json: &str,
     level: &str,
     lesson: &str,
+    daily_limit: usize,
 ) -> Result<String, JsError> {
     let words: Vec<Word> = serde_json::from_str(words_json)
         .map_err(|e| JsError::new(&format!("bad words: {e}")))?;
     let progress = parse_progress(progress_json)?;
-    // A large limit so we count all due cards, not a capped queue.
-
-    let due = session::make_queue(&words, &progress, level, lesson, usize::MAX).len();
-    let total: usize = serde_json::from_str::<Vec<serde_json::Value>>(words_json)
-        .map(|v| v.len())
-        .unwrap_or(0);
-    Ok(json!({ "due": due, "total": total }).to_string())
+    let s = session::stats(&words, &progress, level, lesson, daily_limit);
+    Ok(json!({ "review": s.due, "learn": s.learn_today, "total": s.total }).to_string())
 }
 
-/// Aggregate learning statistics as JSON (studied/new/learned/accuracy/streak
-/// and more). Input: words JSON + progress JSON.
+/// Learning statistics as JSON (same figures as the desktop home dashboard).
+/// Input: words JSON + progress JSON + level/lesson filter + daily limit.
 #[wasm_bindgen]
-pub fn stats_json(words_json: &str, progress_json: &str) -> Result<String, JsError> {
+pub fn stats_json(
+    words_json: &str,
+    progress_json: &str,
+    level: &str,
+    lesson: &str,
+    daily_limit: usize,
+) -> Result<String, JsError> {
     let words: Vec<Word> = serde_json::from_str(words_json)
         .map_err(|e| JsError::new(&format!("bad words: {e}")))?;
     let progress = parse_progress(progress_json)?;
-    serde_json::to_string(&session::stats(&words, &progress))
+    serde_json::to_string(&session::stats(&words, &progress, level, lesson, daily_limit))
         .map_err(|e| JsError::new(&e.to_string()))
 }
 

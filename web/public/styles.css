@@ -162,4 +162,16 @@ button:active { transform: scale(0.99); }
 
 button.danger { color: var(--bad); border-color: var(--bad); }
 
+/* Previous / next row on the review screen */
+.navrow { display: flex; justify-content: space-between; }
+.navrow button:disabled { opacity: 0.35; cursor: default; }
+
+/* 7-day review chart on the statistics screen */
+.chart { display: flex; flex-direction: column; gap: 6px; }
+.chart-row { display: grid; grid-template-columns: 3.2rem 1fr; gap: 8px; align-items: center; }
+.chart-row .day { color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; }
+.chart-row .bar { position: relative; height: 18px; background: var(--border); border-radius: 999px; overflow: hidden; }
+.chart-row .fill { height: 100%; background: var(--accent); border-radius: 999px; }
+.chart-row .num { position: absolute; left: 8px; top: 0; line-height: 18px; font-size: 0.75rem; color: var(--fg); }
+
 
