@@ -26,7 +26,7 @@ const EASY_FIRST_DAYS: i64 = 3;
 const LAPSE_KEEP: f32 = 0.3;
 
 /// The four review grades presented after a card is revealed.
-/// Serialize/Deserialize so Swift can send a grade across the FFI as JSON.
+/// Serialize/Deserialize so a grade can be passed across the WASM boundary.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Grade {

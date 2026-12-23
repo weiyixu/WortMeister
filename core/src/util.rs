@@ -2,8 +2,8 @@
 // answer normalization and CSV parsing from an in-memory string.
 //
 // Note: unlike the desktop util.rs, this core module does NOT touch the
-// filesystem. iOS runs in a sandbox, so the host app (Swift) is responsible
-// for reading/writing files and simply passes CSV/JSON text to the core.
+// filesystem. It runs in the browser (WASM), so the host page is responsible
+// for loading/saving data and simply passes CSV/JSON text to the core.
 
 use chrono::{Local, NaiveDate};
 use unicode_normalization::UnicodeNormalization;
@@ -47,8 +47,7 @@ pub fn norm(s: &str) -> String {
 }
 
 /// Parse enabled vocabulary rows from an in-memory CSV string.
-/// The host app loads the CSV bytes (bundled resource on iOS, file beside the
-/// executable on desktop) and passes the text here.
+/// The host (the web page) loads the CSV text and passes it here.
 pub fn parse_words(csv_text: &str) -> Result<Vec<Word>, String> {
     let mut rdr = csv::ReaderBuilder::new()
         .flexible(true)

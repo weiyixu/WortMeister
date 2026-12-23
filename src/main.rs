@@ -16,8 +16,9 @@ use eframe::egui;
 
 use crate::app::App;
 
-/// Candidate CJK font files to try, per platform. The first one that exists is
-/// used so Chinese text renders correctly instead of showing empty boxes.
+/// Candidate CJK font files to try. The first one that exists is used so
+/// Chinese text renders correctly instead of showing empty boxes. Only Windows
+/// is supported; on other systems the default egui fonts are used.
 fn cjk_font_candidates() -> &'static [&'static str] {
     #[cfg(target_os = "windows")]
     {
@@ -27,24 +28,9 @@ fn cjk_font_candidates() -> &'static [&'static str] {
             r"C:\Windows\Fonts\simsun.ttc", // SimSun
         ]
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(not(target_os = "windows"))]
     {
-        &[
-            "/System/Library/Fonts/PingFang.ttc", // PingFang SC (modern default)
-            "/System/Library/Fonts/STHeiti Light.ttc",
-            "/System/Library/Fonts/STHeiti Medium.ttc",
-            "/System/Library/Fonts/Hiragino Sans GB.ttc",
-            "/Library/Fonts/Arial Unicode.ttf",
-        ]
-    }
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    {
-        &[
-            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-            "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc",
-        ]
+        &[]
     }
 }
 

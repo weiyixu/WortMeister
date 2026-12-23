@@ -1,7 +1,6 @@
 // UI-agnostic learning session logic: build the due-card queue from words +
-// progress, and apply a grade to a card. The desktop app's App struct and the
-// iOS SwiftUI view both drive these same functions, so scheduling behaviour is
-// identical across platforms.
+// progress, and apply a grade to a card. The web app drives these functions
+// through the WASM bindings; the desktop app keeps a copy of the same rules.
 
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};

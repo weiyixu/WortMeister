@@ -482,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "wortmeister_core"
-version = "0.0.11"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "csv",
@@ -494,7 +494,7 @@ dependencies = [
 
 [[package]]
 name = "wortmeister_wasm"
-version = "0.0.11"
+version = "0.1.1"
 dependencies = [
  "getrandom",
  "serde_json",

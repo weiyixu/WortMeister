@@ -1,6 +1,6 @@
 // Data model types: vocabulary words and learning progress.
-// This mirrors the desktop model but lives in the shared, UI-agnostic core so
-// both the egui desktop app and the SwiftUI iOS app use identical structures.
+// This mirrors the desktop model but lives in the shared, UI-agnostic core
+// that the web app uses, so progress files are compatible between both.
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use crate::util::today;
 
 /// A single vocabulary entry loaded from the CSV store.
-/// Serialize is derived so the FFI layer can hand words to Swift as JSON.
+/// Serialize is derived so the WASM layer can hand words to JavaScript as JSON.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Word {
     pub id: String,

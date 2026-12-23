@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
+### Removed
+- The iOS (SwiftUI) and macOS versions: the `ios/` folder, `build_macos.sh`,
+  `IOS_PLAN.md`, the `ios.yml` and `build-macos.yml` workflows, the C FFI in
+  `core` (`ffi.rs`, `core/include/`) and the macOS/Linux font paths. The
+  project now targets the web app (PWA) and the Windows desktop app only. The
+  Release workflow builds just the Windows zip and the web zip. The removed
+  code is still available in git history (up to v0.1.0).
+
+### Added
+- Web: a "显示单词时自动朗读" switch on the learn-mode review screen (same
+  option the desktop app has). When on, each word is read aloud as its card
+  is shown; the choice is remembered. Dictation mode still always plays the
+  word, so the switch is hidden there. Cache version bumped to
+  `wortmeister-v9`.
+
+### Fixed
+- Web: saving the level / daily limit no longer overwrites other saved
+  settings (settings are now merged when saved).
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

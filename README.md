@@ -1,7 +1,10 @@
 # Deutsch Worttrainer (Rust / cross-platform)
 
 A local, offline German vocabulary learning and dictation app (Goethe A1, A2
-and B1 word lists). Runs on Windows, macOS and Linux.
+and B1 word lists). Two versions share the same Rust logic:
+- a **Windows** desktop app (egui), and
+- a **web app** (PWA, Rust compiled to WebAssembly) that also runs on phones;
+  see `web/README.md`.
 
 ## Included
 - Daily review queue with configurable daily limit
@@ -12,8 +15,9 @@ and B1 word lists). Runs on Windows, macOS and Linux.
 - Filters by level and lesson
 - CSV-based extensible vocabulary store
 - JSON progress sidecar, so vocabulary and learner history remain separate
-- UTF-8 German/Chinese support, with platform-aware CJK font loading so Chinese
-  renders correctly on Windows, macOS and Linux
+- UTF-8 German/Chinese support (CJK font loaded from the Windows system fonts)
+- Save / import learning progress as a backup file (desktop and web); importing
+  merges into the current progress instead of overwriting it
 
 ## Build on Windows
 1. Install the stable Rust toolchain from rustup.rs.
@@ -21,22 +25,11 @@ and B1 word lists). Runs on Windows, macOS and Linux.
 3. Run `build_windows.bat`.
 4. Start `dist\DeutschWorttrainer.exe`.
 
-## Build on macOS
-1. Install the stable Rust toolchain from rustup.rs.
-2. Install Xcode command line tools: `xcode-select --install`.
-3. Run `chmod +x build_macos.sh && ./build_macos.sh` (or
-   `./build_macos.sh universal` for a universal Intel + Apple Silicon binary).
-4. Launch `dist/macos/DeutschWorttrainer.app`.
-
-Note: the universal binary runs on the latest macOS (Intel and Apple Silicon).
-Older macOS 10.x support is best-effort; see `build_macos.sh` for the
-`MACOSX_DEPLOYMENT_TARGET` setting.
-
 ## Build in the cloud (GitHub Actions)
-If you do not have a Mac, push the project to GitHub. The workflows in
-`.github/workflows/` build the Windows and macOS artifacts on GitHub-hosted
-runners; download them from the Actions run. Both workflows also support manual
-triggering (workflow_dispatch).
+The workflows in `.github/workflows/` build the Windows exe and publish the web
+app (GitHub Pages) on GitHub-hosted runners. Pushing a tag such as `v0.1.2`
+runs `release.yml`, which attaches the Windows zip and the web zip to a GitHub
+Release. All workflows also support manual triggering (workflow_dispatch).
 
 ## Runtime files
 At first launch the program searches for `vocabulary.csv` beside the executable,

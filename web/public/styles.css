@@ -162,6 +162,9 @@ button:active { transform: scale(0.99); }
 
 button.danger { color: var(--bad); border-color: var(--bad); }
 
+.toggle { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.95rem; }
+.toggle input { width: 20px; height: 20px; }
+
 /* Previous / next row on the review screen */
 .navrow { display: flex; justify-content: space-between; }
 .navrow button:disabled { opacity: 0.35; cursor: default; }

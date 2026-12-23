@@ -5,7 +5,7 @@
 // installed app on iPhone. Bump CACHE_VERSION whenever you deploy new assets
 // so clients pick up the update.
 
-const CACHE_VERSION = "wortmeister-v8";
+const CACHE_VERSION = "wortmeister-v9";
 
 
 // Paths are relative so the app also works when hosted under a sub-path like

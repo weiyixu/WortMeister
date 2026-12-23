@@ -1,13 +1,12 @@
 // WortMeister shared core: UI-agnostic vocabulary-trainer logic.
 //
 // This crate contains the data model, the SM-2 spaced-repetition scheduler,
-// answer normalization and the learning-session logic, plus a small C FFI
-// (see ffi.rs) so a SwiftUI iOS app (or any C-ABI host) can drive the exact
-// same logic as the egui desktop app. There is no UI and no filesystem access
-// here on purpose: the host passes data in and gets results back as JSON.
+// answer normalization, the learning-session logic and the progress backup
+// (export / import). It is compiled to WebAssembly for the web app (see
+// web/wasm). There is no UI and no filesystem access here on purpose: the
+// host passes data in and gets results back as JSON.
 
 pub mod backup;
-pub mod ffi;
 pub mod model;
 pub mod session;
 pub mod srs;

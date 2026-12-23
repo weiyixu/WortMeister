@@ -1,16 +1,13 @@
 [package]
 name = "wortmeister_core"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 authors = ["Deutsch Coach Pro"]
-description = "Shared, UI-agnostic core logic for WortMeister (used by desktop and iOS)"
+description = "Shared, UI-agnostic core logic for WortMeister (used by the web app)"
 
 [lib]
 name = "wortmeister_core"
-# cdylib + staticlib so the same crate can be linked into an iOS app
-# (static) and used from other tooling (dynamic). rlib keeps it usable as
-# a normal Rust dependency for the desktop build if desired.
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [dependencies]
 csv = "1.3"

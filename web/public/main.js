@@ -58,7 +58,8 @@ function loadSettings() {
   }
 }
 function saveSettings(s) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  // Merge so saving one setting (e.g. level/limit) keeps the others.
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...loadSettings(), ...s }));
 }
 
 // Current level filter and daily limit from the home screen controls.
@@ -137,6 +138,14 @@ function speak(text) {
   if (germanVoice) u.voice = germanVoice;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
+}
+
+// In learn mode, read the word aloud when a card is shown, if the user turned
+// the "auto speak" switch on. (Dictation always plays the word.)
+function autoSpeakCurrent() {
+  if (state.mode === "dictation") return;
+  const word = currentWord();
+  if (word && $("autoSpeak").checked) speak(word.german);
 }
 
 // --- UI: home --------------------------------------------------------------
@@ -278,6 +287,11 @@ function startSession(mode) {
 /// Move to the current card position, resetting per-card state (reveal flag and
 /// dictation result). Call this when moving to another card.
 function gotoCard() {
+  showCard();
+  autoSpeakCurrent();
+}
+
+function showCard() {
   state.revealed = false;
   state.dictation = { checked: false, correct: false, typed: "" };
   renderCard();
@@ -319,6 +333,8 @@ function renderCard() {
   $("speak").classList.remove("hidden");
 
   const isDictation = state.mode === "dictation";
+  // The auto-speak switch only applies to learn mode.
+  $("autoSpeakRow").classList.toggle("hidden", isDictation);
   // Before the answer is revealed in dictation, hide the German word.
   const hideWord = isDictation && !state.revealed;
 
@@ -507,6 +523,11 @@ async function main() {
   $("back").addEventListener("click", () => {
     showScreen("home");
     refreshDueBadge();
+  });
+  $("autoSpeak").checked = !!settings.autoSpeak;
+  $("autoSpeak").addEventListener("change", (e) => {
+    saveSettings({ autoSpeak: e.target.checked });
+    if (e.target.checked) autoSpeakCurrent();
   });
   $("prev").addEventListener("click", goPrev);
   $("next").addEventListener("click", goNext);

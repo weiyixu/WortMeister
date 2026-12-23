@@ -2,7 +2,7 @@
 //
 // This exposes the shared Rust logic (CSV parsing, SM-2 scheduling, dictation
 // checking) to JavaScript running in the browser PWA. We call the core modules
-// directly (not the C FFI) and exchange data as JSON strings, which map
+// directly and exchange data as JSON strings, which map
 // cleanly to/from JS objects via JSON.parse / JSON.stringify.
 
 use wasm_bindgen::prelude::*;

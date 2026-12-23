@@ -1,10 +1,9 @@
 name: Release
 
-# Triggered by pushing a tag like v0.0.12. Builds the Windows exe, the macOS
-# universal .app, the PWA (WASM) zip and the iOS XCFramework, then attaches
-# them all to a GitHub Release.
+# Triggered by pushing a tag like v0.1.2. Builds the Windows exe and the PWA
+# (WASM) zip, then attaches them to a GitHub Release.
 #
-#   git tag v0.0.12 && git push origin v0.0.12
+#   git tag v0.1.2 && git push origin v0.1.2
 #
 # The tag must match the version in Cargo.toml (checked in the first job).
 
@@ -53,29 +52,6 @@ jobs:
           name: release-windows
           path: DeutschWorttrainer-windows.zip
 
-  macos:
-    needs: check-version
-    runs-on: macos-latest
-    env:
-      MACOSX_DEPLOYMENT_TARGET: "10.13"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-apple-darwin,aarch64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
-      - run: |
-          chmod +x build_macos.sh
-          ./build_macos.sh universal
-      - name: Package
-        run: |
-          cd dist/macos
-          zip -r -y ../../DeutschWorttrainer-macos.zip .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-macos
-          path: DeutschWorttrainer-macos.zip
-
   web:
     needs: check-version
     runs-on: ubuntu-latest
@@ -98,29 +74,8 @@ jobs:
           name: release-web
           path: WortMeister-web.zip
 
-  ios-core:
-    needs: check-version
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
-      - run: |
-          chmod +x ios/build_rust_xcframework.sh
-          ./ios/build_rust_xcframework.sh
-      - name: Package XCFramework
-        run: |
-          cd ios
-          zip -r -y ../WortMeisterCore-xcframework.zip WortMeisterCore.xcframework
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-ios-core
-          path: WortMeisterCore-xcframework.zip
-
-  # Signed .ipa needs an Apple Developer account; see ios.yml / IOS_PLAN.md.
-
   publish:
-    needs: [windows, macos, web, ios-core]
+    needs: [windows, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
