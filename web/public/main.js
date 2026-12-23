@@ -237,6 +237,9 @@ function goPrev() {
   if (snap) {
     saveProgress(undo_grade_json(loadProgress(), JSON.stringify(snap)));
     state.snapshots.delete(state.pos);
+    // Drop the re-queued copy added when this card was graded Again.
+    const dup = state.queue.indexOf(state.queue[state.pos], state.pos + 1);
+    if (dup !== -1) state.queue.splice(dup, 1);
   }
   gotoCard();
 }
@@ -353,6 +356,11 @@ function grade(g) {
   const res = JSON.parse(grade_card_json(loadProgress(), word.id, g));
   saveProgress(JSON.stringify(res.progress));
   state.snapshots.set(state.pos, res.snapshot);
+  // A lapsed card comes back later in this session.
+  if (g === "again") {
+    const at = Math.min(state.pos + 1 + 5, state.queue.length);
+    state.queue.splice(at, 0, word.id);
+  }
   state.pos += 1;
   gotoCard();
 }

@@ -1,0 +1,138 @@
+name: Release
+
+# Triggered by pushing a tag like v0.0.12. Builds the Windows exe, the macOS
+# universal .app, the PWA (WASM) zip and the iOS XCFramework, then attaches
+# them all to a GitHub Release.
+#
+#   git tag v0.0.12 && git push origin v0.0.12
+#
+# The tag must match the version in Cargo.toml (checked in the first job).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match Cargo.toml version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          CARGO_VER="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          echo "Cargo.toml: $CARGO_VER, tag: $TAG_VER"
+          if [ "$CARGO_VER" != "$TAG_VER" ]; then
+            echo "::error::Tag v$TAG_VER does not match Cargo.toml version $CARGO_VER"
+            exit 1
+          fi
+
+  windows:
+    needs: check-version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\release\deutsch-worttrainer.exe dist\DeutschWorttrainer.exe -Force
+          Copy-Item data\vocabulary.csv dist\vocabulary.csv -Force
+          Compress-Archive -Path dist\* -DestinationPath DeutschWorttrainer-windows.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: DeutschWorttrainer-windows.zip
+
+  macos:
+    needs: check-version
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "10.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          chmod +x build_macos.sh
+          ./build_macos.sh universal
+      - name: Package
+        run: |
+          cd dist/macos
+          zip -r -y ../../DeutschWorttrainer-macos.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: DeutschWorttrainer-macos.zip
+
+  web:
+    needs: check-version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      - name: Build WASM package
+        run: wasm-pack build web/wasm --target web --out-dir ../public/pkg --release
+      - name: Package PWA
+        run: |
+          cp data/vocabulary.csv web/public/vocabulary.csv
+          cd web/public
+          zip -r ../../WortMeister-web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-web
+          path: WortMeister-web.zip
+
+  ios-core:
+    needs: check-version
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - run: |
+          chmod +x ios/build_rust_xcframework.sh
+          ./ios/build_rust_xcframework.sh
+      - name: Package XCFramework
+        run: |
+          cd ios
+          zip -r -y ../WortMeisterCore-xcframework.zip WortMeisterCore.xcframework
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ios-core
+          path: WortMeisterCore-xcframework.zip
+
+  # Signed .ipa needs an Apple Developer account; see ios.yml / IOS_PLAN.md.
+
+  publish:
+    needs: [windows, macos, web, ios-core]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: release-*
+          merge-multiple: true
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}

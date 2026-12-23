@@ -31,6 +31,8 @@ struct CardProgress: Codable {
     var correct: UInt32
     var wrong: UInt32
     var last_review: String?
+    /// Interval kept after a lapse (Again); absent in older files.
+    var lapse_interval: Int64?
 }
 
 struct ProgressFile: Codable {

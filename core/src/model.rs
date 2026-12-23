@@ -38,6 +38,9 @@ pub struct CardProgress {
     pub correct: u32,
     pub wrong: u32,
     pub last_review: Option<NaiveDate>,
+    /// Interval (days) to build on after a lapse (Again); 0 when not lapsed.
+    #[serde(default)]
+    pub lapse_interval: i64,
 }
 
 impl CardProgress {
@@ -50,6 +53,7 @@ impl CardProgress {
             correct: 0,
             wrong: 0,
             last_review: None,
+            lapse_interval: 0,
         }
     }
 }

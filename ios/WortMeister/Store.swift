@@ -111,6 +111,11 @@ final class Store: ObservableObject {
             progress = r.progress
             snapshots[pos] = r.snapshot
             saveProgress()
+            // A lapsed card comes back later in this session.
+            if g == .again {
+                let at = min(pos + 1 + 5, queue.count)
+                queue.insert(word.id, at: at)
+            }
         } catch {
             notice = error.localizedDescription
         }
@@ -124,6 +129,11 @@ final class Store: ObservableObject {
         guard pos > 0 else { return }
         pos -= 1
         if let snap = snapshots.removeValue(forKey: pos) {
+            // Drop the re-queued copy added when this card was graded Again.
+            if pos + 1 < queue.count,
+               let i = queue[(pos + 1)...].firstIndex(of: queue[pos]) {
+                queue.remove(at: i)
+            }
             do {
                 progress = try WortMeisterCore.undoGrade(
                     progress: progress, snapshot: snap)

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.12] - 2026-12-23
+
+### Changed
+- Scheduling (desktop, web and iOS share the same rules): Hard now grows
+  slower than Good (factor 0.8, never longer than Good); the first Easy
+  review is at least 3 days; Again keeps 30% of the previous interval for the
+  next successful review instead of restarting from 1 / 6 days.
+- A card graded Again is shown again 5 cards later in the same session until
+  it is answered correctly; going back ("上一个") removes that extra copy.
+
+### Added
+- Optional `lapse_interval` field in card progress (old progress files load
+  unchanged).
+
 ## [0.0.11] - 2026-12-20
 
 ### Added

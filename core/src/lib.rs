@@ -56,4 +56,41 @@ mod tests {
         assert_eq!(p.interval_days, 1);
         assert_eq!(p.wrong, 1);
     }
+
+    #[test]
+    fn hard_is_never_longer_than_good() {
+        for reps in 0..6u32 {
+            let mut base = CardProgress::new();
+            base.repetitions = reps;
+            base.interval_days = 10;
+            let mut good = base.clone();
+            let mut hard = base.clone();
+            apply_grade(&mut good, Grade::Good);
+            apply_grade(&mut hard, Grade::Hard);
+            assert!(hard.interval_days <= good.interval_days);
+        }
+    }
+
+    #[test]
+    fn easy_first_review_is_longer_than_good() {
+        let mut good = CardProgress::new();
+        let mut easy = CardProgress::new();
+        apply_grade(&mut good, Grade::Good);
+        apply_grade(&mut easy, Grade::Easy);
+        assert_eq!(good.interval_days, 1);
+        assert!(easy.interval_days >= 3);
+    }
+
+    #[test]
+    fn lapse_keeps_part_of_old_interval() {
+        let mut p = CardProgress::new();
+        p.repetitions = 5;
+        p.interval_days = 60;
+        apply_grade(&mut p, Grade::Again);
+        assert_eq!(p.interval_days, 1);
+        assert_eq!(p.lapse_interval, 18);
+        apply_grade(&mut p, Grade::Good);
+        assert!(p.interval_days >= 18);
+        assert_eq!(p.lapse_interval, 0);
+    }
 }

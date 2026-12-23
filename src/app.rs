@@ -16,6 +16,9 @@ use crate::util::{
 };
 
 
+/// How many cards later a card graded Again is shown again in the session.
+const REQUEUE_GAP: usize = 5;
+
 /// The four screens the app can display.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -261,6 +264,13 @@ impl App {
         self.undo.insert(self.pos, GradeUndo { id, prev, date });
 
         self.save();
+        // A lapsed card comes back later in this session until it is
+        // answered correctly.
+        if matches!(g, Grade::Again) {
+            let cur = self.queue[self.pos];
+            let at = (self.pos + 1 + REQUEUE_GAP).min(self.queue.len());
+            self.queue.insert(at, cur);
+        }
         self.pos += 1;
         self.reset_card_state();
     }
@@ -281,6 +291,11 @@ impl App {
         }
         self.pos -= 1;
         if let Some(u) = self.undo.remove(&self.pos) {
+            // Drop the re-queued copy added when this card was graded Again.
+            let cur = self.queue[self.pos];
+            if let Some(off) = self.queue[self.pos + 1..].iter().position(|&q| q == cur) {
+                self.queue.remove(self.pos + 1 + off);
+            }
             match u.prev {
                 Some(p) => {
                     self.progress.cards.insert(u.id.clone(), p);
