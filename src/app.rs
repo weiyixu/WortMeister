@@ -10,6 +10,7 @@ use tts::{Tts, Voice};
 
 use crate::model::{CardProgress, ProgressFile, Settings, Word};
 
+use crate::backup;
 use crate::srs::{apply_grade, Grade};
 use crate::util::{
     app_dir, load_progress, load_settings, load_words, save_settings, today,
@@ -320,6 +321,58 @@ impl App {
         if self.pos < self.queue.len() {
             self.pos += 1;
             self.reset_card_state();
+        }
+    }
+
+    /// Save the learning progress to a backup file chosen by the user.
+    pub fn export_progress(&mut self) {
+        let name = format!("wortmeister-progress-{}.json", today());
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("保存学习进度")
+            .set_file_name(name)
+            .add_filter("学习进度 (JSON)", &["json"])
+            .save_file()
+        else {
+            return; // cancelled
+        };
+        let result = backup::export_json(&self.progress)
+            .and_then(|text| fs::write(&path, text).map_err(|e| e.to_string()));
+        self.notice = match result {
+            Ok(()) => format!("学习进度已保存到 {}", path.display()),
+            Err(e) => format!("保存学习进度失败: {e}"),
+        };
+    }
+
+    /// Import a backup file chosen by the user and merge it into the current
+    /// progress (newer card state wins, nothing is deleted).
+    pub fn import_progress(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("导入学习进度")
+            .add_filter("学习进度 (JSON)", &["json"])
+            .pick_file()
+        else {
+            return; // cancelled
+        };
+        let result = fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|text| backup::parse_import(&text));
+        match result {
+            Ok(incoming) => {
+                let before = self.progress.cards.len();
+                self.progress = backup::merge(&self.progress, &incoming);
+                let added = self.progress.cards.len() - before;
+                self.queue.clear();
+                self.undo.clear();
+                self.pos = 0;
+                self.save();
+                self.notice = format!(
+                    "已导入学习进度：文件中共 {} 个词，新增 {} 个词，当前共 {} 个词。",
+                    incoming.cards.len(),
+                    added,
+                    self.progress.cards.len()
+                );
+            }
+            Err(e) => self.notice = format!("导入学习进度失败: {e}"),
         }
     }
 

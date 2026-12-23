@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
+### Added
+- Save and import learning progress on desktop, web and iOS. "保存学习进度"
+  writes a self-describing backup file (`wortmeister-progress-<date>.json`);
+  "导入学习进度" reads such a file (or a plain `progress.json`) back.
+  - Desktop: system file dialogs (new `rfd` dependency) on the home screen.
+  - Web: the system share sheet where available (e.g. iPhone), otherwise a
+    normal download; import uses a file picker.
+  - iOS: `fileExporter` / `fileImporter` in a new "Backup" section.
+- Import MERGES into the current progress instead of overwriting it: a card
+  on both sides keeps the more recently reviewed state, cards on one side
+  only are kept, and the per-day review / new-word counts take the larger
+  value. Files from other apps or from a newer backup format are rejected
+  with a message and change nothing. This also makes it possible to move
+  progress between devices.
+- Core / FFI / WASM: `backup` module, `wm_export_progress`,
+  `wm_import_progress`, `export_progress_json`, `import_progress_json`.
+
 ## [0.0.12] - 2026-12-23
 
 ### Changed

@@ -17,6 +17,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use serde::{Deserialize, Serialize};
 
+use crate::backup;
 use crate::model::{ProgressFile, Word};
 use crate::session;
 use crate::srs::Grade;
@@ -249,6 +250,50 @@ pub unsafe extern "C" fn wm_levels(words_ptr: *const c_char) -> *mut c_char {
     guard(|| match serde_json::from_str::<Vec<Word>>(cstr(words_ptr)) {
         Ok(words) => ok_json(session::levels(&words)),
         Err(e) => err_json(format!("bad args: {e}")),
+    })
+}
+
+/// Export progress as backup file text. Input JSON: a ProgressFile.
+/// Output: `{ ok, data: "<backup file text>" }`.
+///
+/// # Safety
+/// `progress_ptr` must be null or a valid NUL-terminated UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn wm_export_progress(progress_ptr: *const c_char) -> *mut c_char {
+    guard(|| match serde_json::from_str::<ProgressFile>(cstr(progress_ptr)) {
+        Ok(p) => match backup::export_json(&p) {
+            Ok(text) => ok_json(text),
+            Err(e) => err_json(e),
+        },
+        Err(e) => err_json(format!("bad args: {e}")),
+    })
+}
+
+/// Arguments for importing a backup, decoded from JSON.
+#[derive(Deserialize)]
+struct ImportArgs {
+    #[serde(default)]
+    progress: ProgressFile,
+    text: String,
+}
+
+/// Import backup text and merge it into the current progress. Input JSON:
+/// `{ progress, text }`. Output: `{ ok, data: ProgressFile }` (merged; persist
+/// on the host), or an error when the text is not a valid backup.
+///
+/// # Safety
+/// `args_ptr` must be null or a valid NUL-terminated UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn wm_import_progress(args_ptr: *const c_char) -> *mut c_char {
+    guard(|| {
+        let args: ImportArgs = match serde_json::from_str(cstr(args_ptr)) {
+            Ok(a) => a,
+            Err(e) => return err_json(format!("bad args: {e}")),
+        };
+        match backup::parse_import(&args.text) {
+            Ok(incoming) => ok_json(backup::merge(&args.progress, &incoming)),
+            Err(e) => err_json(e),
+        }
     })
 }
 

@@ -174,6 +174,14 @@ impl App {
                 self.confirm_reset = true;
             }
         });
+        ui.horizontal(|ui| {
+            if ui.button("保存学习进度").clicked() {
+                self.export_progress();
+            }
+            if ui.button("导入学习进度").clicked() {
+                self.import_progress();
+            }
+        });
 
         ui.add_space(20.0);
         ui.separator();

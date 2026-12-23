@@ -214,6 +214,26 @@ enum WortMeisterCore {
         return try call(wm_undo_grade, json, as: ProgressFile.self)
     }
 
+    /// Serialize progress into backup file text.
+    static func exportProgress(_ progress: ProgressFile) throws -> String {
+        let json = String(data: try JSONEncoder().encode(progress), encoding: .utf8)!
+        return try call(wm_export_progress, json, as: String.self)
+    }
+
+    /// Merge backup file text into `progress`; throws when it is not a valid
+    /// WortMeister backup.
+    static func importProgress(
+        progress: ProgressFile, text: String
+    ) throws -> ProgressFile {
+        struct Args: Encodable {
+            let progress: ProgressFile
+            let text: String
+        }
+        let args = Args(progress: progress, text: text)
+        let json = String(data: try JSONEncoder().encode(args), encoding: .utf8)!
+        return try call(wm_import_progress, json, as: ProgressFile.self)
+    }
+
     /// Lenient dictation check (umlaut/case/punctuation tolerant).
     static func checkAnswer(expected: String, actual: String) throws -> Bool {
         struct Args: Encodable { let expected: String; let actual: String }

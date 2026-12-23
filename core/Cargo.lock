@@ -480,7 +480,7 @@ dependencies = [
 
 [[package]]
 name = "wortmeister_core"
-version = "0.0.12"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "csv",

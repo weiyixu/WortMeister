@@ -7,6 +7,7 @@
 
 use wasm_bindgen::prelude::*;
 
+use wortmeister_core::backup;
 use wortmeister_core::model::{ProgressFile, Word};
 
 use wortmeister_core::session::{self, GradeSnapshot};
@@ -122,6 +123,24 @@ pub fn stats_json(
     let progress = parse_progress(progress_json)?;
     serde_json::to_string(&session::stats(&words, &progress, level, lesson, daily_limit))
         .map_err(|e| JsError::new(&e.to_string()))
+}
+
+
+/// Export progress as backup file text (JSON). `progress_json` may be ""/"null".
+#[wasm_bindgen]
+pub fn export_progress_json(progress_json: &str) -> Result<String, JsError> {
+    let progress = parse_progress(progress_json)?;
+    backup::export_json(&progress).map_err(|e| JsError::new(&e))
+}
+
+/// Import backup text and merge it into the current progress. Returns the
+/// merged ProgressFile as JSON, or throws when the text is not a valid backup.
+#[wasm_bindgen]
+pub fn import_progress_json(progress_json: &str, text: &str) -> Result<String, JsError> {
+    let local = parse_progress(progress_json)?;
+    let incoming = backup::parse_import(text).map_err(|e| JsError::new(&e))?;
+    let merged = backup::merge(&local, &incoming);
+    serde_json::to_string(&merged).map_err(|e| JsError::new(&e.to_string()))
 }
 
 

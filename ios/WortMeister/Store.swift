@@ -152,6 +152,37 @@ final class Store: ObservableObject {
         revealed = false
     }
 
+    /// Backup file contents for the progress exporter (empty on failure).
+    func makeBackupDocument() -> BackupDocument {
+        do {
+            return BackupDocument(
+                text: try WortMeisterCore.exportProgress(progress))
+        } catch {
+            notice = error.localizedDescription
+            return BackupDocument()
+        }
+    }
+
+    /// Merge a backup file picked by the user into the current progress.
+    func importBackup(from url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let before = progress.cards.count
+            progress = try WortMeisterCore.importProgress(
+                progress: progress, text: text)
+            saveProgress()
+            queue = []
+            pos = 0
+            snapshots = [:]
+            notice = "Progress imported: \(progress.cards.count - before) new "
+                + "words, \(progress.cards.count) in total."
+        } catch {
+            notice = "Import failed: \(error.localizedDescription)"
+        }
+    }
+
     /// Delete all learning progress and end the current round.
     func resetProgress() {
         progress = .empty

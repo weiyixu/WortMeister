@@ -6,6 +6,7 @@
 // same logic as the egui desktop app. There is no UI and no filesystem access
 // here on purpose: the host passes data in and gets results back as JSON.
 
+pub mod backup;
 pub mod ffi;
 pub mod model;
 pub mod session;
@@ -14,6 +15,7 @@ pub mod util;
 
 #[cfg(test)]
 mod tests {
+    use crate::backup;
     use crate::model::{CardProgress, ProgressFile};
     use crate::session;
     use crate::srs::{apply_grade, Grade};
@@ -79,6 +81,67 @@ mod tests {
         apply_grade(&mut easy, Grade::Easy);
         assert_eq!(good.interval_days, 1);
         assert!(easy.interval_days >= 3);
+    }
+
+    fn card(last: Option<(i32, u32, u32)>, correct: u32) -> CardProgress {
+        let mut p = CardProgress::new();
+        p.last_review = last.map(|(y, m, d)| chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap());
+        p.correct = correct;
+        p
+    }
+
+    #[test]
+    fn backup_roundtrip_keeps_cards_and_counts() {
+        let mut pf = ProgressFile::default();
+        pf.cards.insert("A1-1".into(), card(Some((2026, 1, 5)), 3));
+        pf.daily_counts.insert("2026-01-05".into(), 12);
+        pf.new_counts.insert("2026-01-05".into(), 4);
+        let text = backup::export_json(&pf).unwrap();
+        let back = backup::parse_import(&text).unwrap();
+        assert_eq!(back.cards.len(), 1);
+        assert_eq!(back.cards["A1-1"].correct, 3);
+        assert_eq!(back.daily_counts["2026-01-05"], 12);
+        assert_eq!(back.new_counts["2026-01-05"], 4);
+    }
+
+    #[test]
+    fn import_accepts_plain_progress_file() {
+        let mut pf = ProgressFile::default();
+        pf.cards.insert("A1-1".into(), card(None, 1));
+        let plain = serde_json::to_string(&pf).unwrap();
+        let back = backup::parse_import(&plain).unwrap();
+        assert_eq!(back.cards.len(), 1);
+    }
+
+    #[test]
+    fn import_rejects_garbage() {
+        assert!(backup::parse_import("hello").is_err());
+        assert!(backup::parse_import("{\"foo\":1}").is_err());
+        assert!(backup::parse_import("{\"app\":\"Other\",\"progress\":{}}").is_err());
+        assert!(backup::parse_import(
+            "{\"app\":\"WortMeister\",\"format\":99,\"progress\":{\"cards\":{},\"daily_counts\":{}}}"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn merge_prefers_recent_review_and_larger_counts() {
+        let mut local = ProgressFile::default();
+        local.cards.insert("a".into(), card(Some((2026, 1, 1)), 1));
+        local.cards.insert("b".into(), card(Some((2026, 3, 1)), 5));
+        local.daily_counts.insert("2026-03-01".into(), 10);
+        let mut inc = ProgressFile::default();
+        inc.cards.insert("a".into(), card(Some((2026, 2, 1)), 2));
+        inc.cards.insert("b".into(), card(Some((2026, 2, 1)), 9));
+        inc.cards.insert("c".into(), card(Some((2026, 2, 1)), 1));
+        inc.daily_counts.insert("2026-03-01".into(), 4);
+        inc.daily_counts.insert("2026-02-01".into(), 7);
+        let m = backup::merge(&local, &inc);
+        assert_eq!(m.cards.len(), 3);
+        assert_eq!(m.cards["a"].correct, 2); // incoming is newer
+        assert_eq!(m.cards["b"].correct, 5); // local is newer
+        assert_eq!(m.daily_counts["2026-03-01"], 10);
+        assert_eq!(m.daily_counts["2026-02-01"], 7);
     }
 
     #[test]

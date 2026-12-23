@@ -14,6 +14,8 @@ import init, {
   check_answer,
   due_summary_json,
   stats_json,
+  export_progress_json,
+  import_progress_json,
   version,
 } from "./pkg/wortmeister_wasm.js";
 
@@ -65,6 +67,59 @@ function currentLevel() {
 }
 function currentLimit() {
   return parseInt($("limit").value, 10);
+}
+
+// --- progress backup (save / import) ----------------------------------------
+
+// Save the progress as a .json file. On phones that support it the system
+// share sheet is used (so it can go to Files, AirDrop, a chat, ...); otherwise
+// the browser downloads the file.
+async function exportProgress() {
+  let text;
+  try {
+    text = export_progress_json(loadProgress());
+  } catch (e) {
+    $("notice").textContent = "保存学习进度失败：" + e;
+    return;
+  }
+  const name = `wortmeister-progress-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([text], name, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+      $("notice").textContent = "学习进度已导出。";
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return; // user closed the share sheet
+    // Any other error: fall through to the plain download below.
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("notice").textContent = `学习进度已保存为 ${name}`;
+}
+
+// Import a backup file and merge it into the current progress.
+async function importProgressFile(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const before = Object.keys(JSON.parse(loadProgress() || "null")?.cards || {}).length;
+    const merged = import_progress_json(loadProgress(), text);
+    saveProgress(merged);
+    const after = Object.keys(JSON.parse(merged).cards || {}).length;
+    $("notice").textContent =
+      `已导入学习进度：新增 ${after - before} 个词，当前共 ${after} 个词。`;
+    refreshDueBadge();
+  } catch (e) {
+    $("notice").textContent = "导入学习进度失败：" + e;
+  }
 }
 
 // --- speech (German) -------------------------------------------------------
@@ -427,6 +482,12 @@ async function main() {
   $("startLearn").addEventListener("click", () => startSession("learn"));
   $("startDictation").addEventListener("click", () => startSession("dictation"));
   $("openStats").addEventListener("click", openStats);
+  $("exportProgress").addEventListener("click", exportProgress);
+  $("importProgress").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", async (e) => {
+    await importProgressFile(e.target.files[0]);
+    e.target.value = ""; // allow importing the same file again
+  });
 
   // Stats screen events.
   $("statsBack").addEventListener("click", () => {

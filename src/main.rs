@@ -4,6 +4,7 @@
 // below.
 
 mod app;
+mod backup;
 mod model;
 mod srs;
 mod ui;

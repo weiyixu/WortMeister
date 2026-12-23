@@ -58,6 +58,16 @@ char *wm_check_answer(const char *args_json);
  * Input JSON: [Word,...]  Output: {"ok":true,"data":["all","A1.1",...]} */
 char *wm_levels(const char *words_json);
 
+/* Export progress as backup file text.
+ * Input JSON: ProgressFile  Output: {"ok":true,"data":"<file text>"} */
+char *wm_export_progress(const char *progress_json);
+
+/* Import backup text and merge it into the current progress.
+ * Input JSON: {"progress":ProgressFile,"text":"<file text>"}
+ * Output: {"ok":true,"data":ProgressFile}  (merged; persist on the host)
+ * or {"ok":false,"error":"..."} when the text is not a valid backup. */
+char *wm_import_progress(const char *args_json);
+
 /* Free a string returned by any wm_* function. Safe to pass NULL. */
 void wm_string_free(char *ptr);
 
